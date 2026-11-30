@@ -31,7 +31,7 @@ A bar in the corner goes straight to my work, my résumé and my contact details
 
 **Tests for a game.** The first version of walking kept getting stuck, so guests now find their way with A\* pathfinding on a ten-centimetre grid. Tests check that a guest can reach every spot the game walks them to.
 
-**It has to run on a slow device.** A Lo-Fi mode halves the resolution and turns off shadows and outlines. It switches on by itself on devices with four or fewer processor cores or 4 GB of memory or less.
+**It has to run on a slow device.** A Lo-Fi mode halves the resolution and turns off shadows and outlines. Every visit starts on the full look. Lo-Fi switches on by itself only on devices with under about 3 GB of memory, or when the first few seconds of play run under 25 frames a second.
 
 ## Where AI fits
 

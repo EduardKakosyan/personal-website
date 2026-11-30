@@ -43,6 +43,7 @@ import {
   type Progress,
 } from './checklist'
 import { LOOK_ROWS, parseLook, type Guest, type Look, type PanelId } from './world'
+import { startsLofi } from './quality'
 import { useHugoAsk } from './use-hugo-ask'
 import {
   CHECKPOINT_NAMES,
@@ -137,6 +138,8 @@ export function ArrivalPreview({
   notes: BenchProject[]
 }) {
   const [lofi, setLofi] = useState(false)
+  /** Lo-Fi is still the site's call: the guest hasn't pressed the button. */
+  const [autoLofi, setAutoLofi] = useState(true)
   const [ready, setReady] = useState(false)
   /** Whether the cabin can be drawn here (null until checked, after hydration), and whether the scene has failed. */
   const [webgl, setWebgl] = useState<boolean | null>(null)
@@ -289,14 +292,19 @@ export function ArrivalPreview({
   }, [])
   const onSceneError = useCallback(() => setSceneFailed(true), [])
 
-  // Pick Lo-Fi automatically on low-power devices.
+  // The full look by default (quality.ts). Lo-Fi from the start only on plainly
+  // low-end devices; otherwise the scene times the first few seconds of play
+  // and asks for Lo-Fi (onTooSlow) only if the device can't keep up.
   useEffect(() => {
-    const cores = navigator.hardwareConcurrency ?? 8
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8
-    if (cores <= 4 || memory <= 4) {
-      const id = window.setTimeout(() => setLofi(true), 0)
-      return () => window.clearTimeout(id)
-    }
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+    if (!startsLofi(memory)) return
+    const id = window.setTimeout(() => setLofi(true), 0)
+    return () => window.clearTimeout(id)
+  }, [])
+  const onTooSlow = useCallback(() => setLofi(true), [])
+  const toggleLofi = useCallback(() => {
+    setAutoLofi(false)
+    setLofi((v) => !v)
   }, [])
 
   // The opening (A77): HUGO introduces himself; once the guest has had time to
@@ -703,6 +711,7 @@ export function ArrivalPreview({
             dpr={dpr}
             look={look}
             lofi={lofi}
+            onTooSlow={autoLofi && !lofi ? onTooSlow : undefined}
             face={face}
             guest={guest}
             bubble={bubble}
@@ -828,7 +837,7 @@ export function ArrivalPreview({
       <p className={`${styles.title} ${styles.pixel}`}>Eduard Kakosyan</p>
       <CornerBar
         lofi={lofi}
-        onToggleLofi={() => setLofi((v) => !v)}
+        onToggleLofi={toggleLofi}
         found={found}
         checklistOpen={checklistOpen}
         onToggleChecklist={() => setChecklistOpen((v) => !v)}

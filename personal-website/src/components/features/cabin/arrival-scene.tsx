@@ -94,6 +94,7 @@ import { holdCamera, letGo, newFraming, yawFacing } from './camera-framing'
 import { createNightFx, createToastingStick } from './fire-fx'
 import { createTeleportFx } from './hugo-teleport'
 import { FairyTrail } from './fairy-trail'
+import { createFrameJudge } from './quality'
 import {
   arriveAtHole,
   castPose,
@@ -201,6 +202,11 @@ export type ArrivalSceneProps = {
   dpr: number
   look: Look
   lofi: boolean
+  /**
+   * Set while Lo-Fi is still the site's call: the first few seconds of play
+   * are timed (quality.ts), and this is called if the device can't keep up.
+   */
+  onTooSlow?: () => void
   face: Face
   guest: Guest
   bubble: Bubble
@@ -845,7 +851,7 @@ function sitSpots(at: SeatAt) {
 }
 
 // ------------------------------------------------------------------ the world
-function World(props: Omit<ArrivalSceneProps, 'dpr'>) {
+function World(props: Omit<ArrivalSceneProps, 'dpr' | 'onTooSlow'>) {
   const { look, lofi, face, guest, bubble, eduardGreeting, startNearCabin } = props
   // (the fire's checkpoint is a night start, by the fire; the others are by day)
   const startAtNight = Boolean(props.startAtNight) || props.resumeAt === 'fire'
@@ -4242,7 +4248,19 @@ function World(props: Omit<ArrivalSceneProps, 'dpr'>) {
   )
 }
 
-export default function ArrivalScene({ dpr, ...props }: ArrivalSceneProps) {
+/** Times the first few seconds of play and says if the full look is too much for this device. */
+function FrameWatch({ onTooSlow }: { onTooSlow: () => void }) {
+  const [judge] = useState(createFrameJudge)
+  const said = useRef(false)
+  useFrame((_, dt) => {
+    if (said.current || judge.add(dt) !== 'slow') return
+    said.current = true
+    onTooSlow()
+  })
+  return null
+}
+
+export default function ArrivalScene({ dpr, onTooSlow, ...props }: ArrivalSceneProps) {
   // Materials are made as the models load, so the look is set first.
   useState(() => configureLook(props.look))
   const smooth = props.look === 'smooth'
@@ -4262,6 +4280,8 @@ export default function ArrivalScene({ dpr, ...props }: ArrivalSceneProps) {
     >
       <Suspense fallback={null}>
         <World {...props} />
+        {/* inside the Suspense, so the timing starts once the models are in */}
+        {onTooSlow && <FrameWatch onTooSlow={onTooSlow} />}
       </Suspense>
     </Canvas>
   )
